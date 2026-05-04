@@ -11,7 +11,13 @@ import java.util.List;
 
 public class Cuenta {
 
-  private double saldo = 0;
+
+  // reemplazo los magic numbers por constantes
+
+  private static final double LIMITE_EXTRACCION_DIARIO = 1000;
+  private static final int MAXIMO_DEPOSITOS_DIARIOS = 3;
+
+  private double saldo;
   private List<Movimiento> movimientos = new ArrayList<>();
 
   public Cuenta() {
@@ -23,33 +29,38 @@ public class Cuenta {
   }
 
   public void poner(double cuanto) {
-    if (cuanto <= 0) {
-      throw new MontoNegativoException(cuanto + ": el monto a ingresar debe ser un valor positivo");
-    }
-
-    if (getMovimientos().stream()
+    validarMontoPositivo(cuanto);
+    if (getMovimientos(). stream()
         .filter(movimiento -> movimiento.fueDepositado(LocalDate.now()))
-        .count() >= 3) {
-      throw new MaximaCantidadDepositosException("Ya excedio los " + 3 + " depositos diarios");
+        .count() >= MAXIMO_DEPOSITOS_DIARIOS) {
+      throw new MaximaCantidadDepositosException("Ya excedio los " + MAXIMO_DEPOSITOS_DIARIOS + " depositos diarios");
     }
 
-    new Movimiento(LocalDate.now(), cuanto, true).agregateA(this);
+    this.saldo += cuanto;
+    agregarMovimiento(LocalDate.now(), cuanto, true);
   }
 
   public void sacar(double cuanto) {
-    if (cuanto <= 0) {
-      throw new MontoNegativoException(cuanto + ": el monto a ingresar debe ser un valor positivo");
-    }
+    validarMontoPositivo(cuanto);
+
     if (getSaldo() - cuanto < 0) {
       throw new SaldoMenorException("No puede sacar mas de " + getSaldo() + " $");
     }
     var montoExtraidoHoy = getMontoExtraidoA(LocalDate.now());
-    var limite = 1000 - montoExtraidoHoy;
+    var limite = LIMITE_EXTRACCION_DIARIO - montoExtraidoHoy;
     if (cuanto > limite) {
       throw new MaximoExtraccionDiarioException(
-          "No puede extraer mas de $ " + 1000 + " diarios, " + "límite: " + limite);
+          "No puede extraer mas de $ " + LIMITE_EXTRACCION_DIARIO + " diarios, " + "límite: " + limite);
     }
-    new Movimiento(LocalDate.now(), cuanto, false).agregateA(this);
+
+    this.saldo -= cuanto;
+    agregarMovimiento(LocalDate.now(), cuanto, false);
+  }
+
+  private void validarMontoPositivo(double cuanto){
+    if (cuanto <= 0){
+      throw new MontoNegativoException(cuanto + ": el monto a ingresar debe ser un valor positivo");
+    }
   }
 
   public void agregarMovimiento(LocalDate fecha, double cuanto, boolean esDeposito) {
@@ -68,16 +79,8 @@ public class Cuenta {
     return movimientos;
   }
 
-  public void setMovimientos(List<Movimiento> movimientos) {
-    this.movimientos = movimientos;
-  }
-
   public double getSaldo() {
     return saldo;
-  }
-
-  public void setSaldo(double saldo) {
-    this.saldo = saldo;
   }
 
 }
